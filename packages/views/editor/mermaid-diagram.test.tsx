@@ -54,12 +54,20 @@ beforeEach(() => {
   mermaidRenderMock.mockResolvedValue({ svg: MOCK_SVG });
   mermaidInitializeMock.mockClear();
   copyTextMock.mockClear();
+  // jsdom leaves custom properties unresolved on the color probe.
+  const colors: Record<string, number[]> = {
+    "var(--background)": [16, 16, 18],
+    "var(--muted)": [42, 42, 45],
+  };
   Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
     configurable: true,
     value: () => ({
       fillStyle: "#000",
       fillRect: vi.fn(),
-      getImageData: () => ({ data: new Uint8ClampedArray([12, 34, 56, 255]) }),
+      getImageData() {
+        const rgb = colors[this.fillStyle] ?? [12, 34, 56];
+        return { data: new Uint8ClampedArray([...rgb, 255]) };
+      },
     }),
   });
 });
@@ -258,6 +266,20 @@ describe("MermaidDiagram theme changes", () => {
 });
 
 describe("MermaidDiagram rendering config", () => {
+  it("uses the page and muted fills for alternating ER attribute rows", async () => {
+    render(<MermaidDiagram chart={"erDiagram\n  USER {\n    uuid id PK\n    text email\n  }"} />);
+    await findFrame();
+
+    expect(mermaidInitializeMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        themeVariables: expect.objectContaining({
+          rowOdd: "rgb(16, 16, 18)",
+          rowEven: "rgb(42, 42, 45)",
+        }),
+      }),
+    );
+  });
+
   it("renders labels as SVG text, without which PNG export silently produces nothing", async () => {
     render(<MermaidDiagram chart={CHART} />);
 

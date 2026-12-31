@@ -83,10 +83,11 @@ function toLegacyColor(color: string, fallback: string, ownerDocument: Document)
 }
 
 function resolveCssColor(
-  host: HTMLElement,
+  host: HTMLElement | null,
   variableName: string,
   fallback: string,
 ): string {
+  if (!host) return fallback;
   const probe = host.ownerDocument.createElement("span");
   probe.style.color = `var(${variableName})`;
   probe.style.display = "none";
@@ -100,18 +101,13 @@ function resolveCssColor(
 const FALLBACK_BACKGROUND = "rgb(255, 255, 255)";
 
 function getMermaidThemeVariables(host: HTMLElement | null) {
-  if (!host) {
-    return {
-      primaryColor: "rgb(245, 245, 245)",
-      primaryBorderColor: "rgb(59, 130, 246)",
-      primaryTextColor: "rgb(17, 24, 39)",
-      lineColor: "rgb(107, 114, 128)",
-      fontFamily: "inherit",
-    };
-  }
-
+  const primaryColor = resolveCssColor(host, "--muted", "rgb(245, 245, 245)");
   return {
-    primaryColor: resolveCssColor(host, "--muted", "rgb(245, 245, 245)"),
+    primaryColor,
+    // Mermaid's base theme lightens odd ER rows by 75 percentage points.
+    // Set just the row fills so other diagram types keep their derived colors.
+    rowOdd: resolveCssColor(host, "--background", FALLBACK_BACKGROUND),
+    rowEven: primaryColor,
     primaryBorderColor: resolveCssColor(host, "--primary", "rgb(59, 130, 246)"),
     primaryTextColor: resolveCssColor(host, "--foreground", "rgb(17, 24, 39)"),
     lineColor: resolveCssColor(host, "--muted-foreground", "rgb(107, 114, 128)"),
